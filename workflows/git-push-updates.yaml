@@ -1,0 +1,149 @@
+name: "Push Updates to GitHub Repository"
+description: "Push local changes to an existing GitHub repository with smart commit messages"
+version: "1.0.0"
+tags: ["git", "github", "version-control", "deployment", "updates"]
+
+prompt: |
+  I need you to help me push updates from my local project to GitHub with the following specifications:
+
+  Repository Owner: {{repo_owner}}
+  Repository Name: {{repo_name}}
+  Branch to Push: {{target_branch}}
+  Commit Type: {{commit_type}}
+  Commit Message: {{commit_message}}
+  Push Description: {{push_description}}
+  Include Files Check: {{check_files}}
+  Force Push: {{force_push}}
+  Create Pull Request: {{create_pr}}
+  
+  **Please follow these steps:**
+  
+  1. **Pre-push Analysis**:
+     - Check current git status and show uncommitted changes
+     - Verify we're in a git repository
+     - Check current branch and remote configuration
+     - Show file changes summary (added, modified, deleted)
+     - Verify remote repository exists and is accessible
+  
+  2. **File Staging** (if {{check_files}} is true):
+     - Review all changed files
+     - Ask for confirmation on files to include/exclude
+     - Stage appropriate files with `git add`
+     - Show staged changes summary
+  
+  3. **Smart Commit Creation**:
+     - Create a meaningful commit message based on {{commit_type}}:
+       - "feat": New feature or functionality
+       - "fix": Bug fix or error correction
+       - "docs": Documentation updates
+       - "style": Code style/formatting changes
+       - "refactor": Code refactoring without functionality changes
+       - "test": Test additions or modifications
+       - "chore": Maintenance tasks, dependency updates
+       - "perf": Performance improvements
+       - "ci": CI/CD pipeline changes
+       - "custom": Use the provided {{commit_message}}
+     
+     - Format: `{{commit_type}}: {{commit_message}}`
+     - Add detailed description if {{push_description}} is provided
+  
+  4. **Repository Push**:
+     - Verify remote repository: {{repo_owner}}/{{repo_name}}
+     - Push to branch: {{target_branch}}
+     - Handle force push if {{force_push}} is true (with warnings)
+     - Show push results and any errors
+  
+  5. **Pull Request Creation** (if {{create_pr}} is true):
+     - Use MCP GitHub server to create pull request
+     - Set title based on commit message
+     - Add description from {{push_description}}
+     - Set base branch and compare branch
+     - Add relevant labels if possible
+  
+  6. **Post-push Actions**:
+     - Show repository URL and latest commit
+     - Display GitHub Actions status (if any)
+     - Provide links to:
+       - Repository: https://github.com/{{repo_owner}}/{{repo_name}}
+       - Latest commit view
+       - Pull request (if created)
+       - Actions/CI pipeline
+  
+  **Safety Checks**:
+  - Warn before force pushing
+  - Confirm if pushing to main/master branch
+  - Check for large files or sensitive data
+  - Validate branch permissions
+  
+  **Error Handling**:
+  - Handle authentication issues
+  - Provide solutions for common git errors
+  - Suggest fixes for merge conflicts
+  - Guide through repository access problems
+  
+  Please execute these steps carefully and provide clear feedback on each action taken.
+
+parameters:
+  repo_owner:
+    type: string
+    description: "GitHub username or organization name"
+    required: true
+    
+  repo_name:
+    type: string
+    description: "Repository name (without .git extension)"
+    required: true
+    
+  target_branch:
+    type: string
+    description: "Branch to push to"
+    default: "main"
+    
+  commit_type:
+    type: choice
+    description: "Type of changes being committed"
+    choices: ["feat", "fix", "docs", "style", "refactor", "test", "chore", "perf", "ci", "custom"]
+    default: "feat"
+    
+  commit_message:
+    type: string
+    description: "Commit message (required if commit_type is 'custom', optional otherwise)"
+    required: false
+    
+  push_description:
+    type: string
+    description: "Detailed description of changes (optional, used for PR body)"
+    required: false
+    
+  check_files:
+    type: boolean
+    description: "Review and confirm files before staging"
+    default: true
+    
+  force_push:
+    type: boolean
+    description: "Force push (use with caution!)"
+    default: false
+    
+  create_pr:
+    type: boolean
+    description: "Create a pull request after pushing"
+    default: false
+
+context_sources:
+  - current_directory: true
+  - git_status: true
+
+pre_execution_checks:
+  - check: "git_repository"
+    description: "Verify current directory is a git repository"
+  - check: "git_remote"
+    description: "Verify git remote is configured"
+  - check: "github_access"
+    description: "Verify access to target repository"
+
+post_execution:
+  - command: "git status --porcelain"
+    description: "Show final repository status"
+  - command: "git log --oneline -5"
+    description: "Show recent commits"

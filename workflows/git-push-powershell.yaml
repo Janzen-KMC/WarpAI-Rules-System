@@ -1,0 +1,109 @@
+name: Git Push (PowerShell)
+command: |
+  param(
+      [Parameter(Mandatory=$true)]
+      [string]$repo_owner = "Janzen-KMC",
+      
+      [Parameter(Mandatory=$true)]
+      [string]$repo_name = "TESTJANZEN",
+      
+      [string]$target_branch = "main",
+      
+      [ValidateSet("feat", "fix", "docs", "style", "refactor", "test", "chore", "perf", "ci")]
+      [string]$commit_type = "feat",
+      
+      [string]$commit_message = "Update project files",
+      
+      [string]$push_description = "",
+      
+      [bool]$check_files = $true,
+      
+      [bool]$create_pr = $false,
+      
+      [bool]$force_push = $false
+  )
+  
+  Write-Host "🚀 Git Push Workflow Started" -ForegroundColor Green
+  Write-Host "Repository: $repo_owner/$repo_name" -ForegroundColor Cyan
+  Write-Host "Branch: $target_branch" -ForegroundColor Cyan
+  Write-Host "Commit Type: $commit_type" -ForegroundColor Cyan
+  
+  # Check if we're in a git repository
+  if (-not (Test-Path ".git")) {
+      Write-Error "❌ Not in a git repository"
+      exit 1
+  }
+  
+  # Check for changes
+  $status = git status --porcelain
+  if (-not $status) {
+      Write-Host "✅ No changes to commit" -ForegroundColor Yellow
+      exit 0
+  }
+  
+  # File review if requested
+  if ($check_files) {
+      Write-Host "`n📋 Files to be committed:" -ForegroundColor Yellow
+      git status --short
+      Write-Host "`n📊 Change summary:" -ForegroundColor Yellow
+      git diff --stat
+  }
+  
+  # Create semantic commit message
+  $full_message = "$commit_type`: $commit_message"
+  if ($push_description) {
+      $full_message += "`n`n$push_description"
+  }
+  
+  Write-Host "`n📝 Commit Message: $full_message" -ForegroundColor Cyan
+  
+  # Stage all changes
+  Write-Host "`n📦 Staging files..." -ForegroundColor Yellow
+  git add -A
+  
+  # Commit changes
+  Write-Host "💾 Creating commit..." -ForegroundColor Yellow
+  git commit -m $full_message
+  
+  if ($LASTEXITCODE -ne 0) {
+      Write-Error "❌ Commit failed"
+      exit 1
+  }
+  
+  # Push to repository
+  Write-Host "`n🚀 Pushing to $repo_owner/$repo_name ($target_branch)..." -ForegroundColor Yellow
+  
+  if ($force_push) {
+      Write-Warning "⚠️  Force pushing..."
+      git push origin $target_branch --force
+  } else {
+      git push origin $target_branch
+  }
+  
+  if ($LASTEXITCODE -ne 0) {
+      Write-Error "❌ Push failed"
+      exit 1
+  }
+  
+  # Get commit SHA
+  $commit_sha = git rev-parse HEAD
+  Write-Host "`n✅ Successfully pushed!" -ForegroundColor Green
+  Write-Host "Commit SHA: $commit_sha" -ForegroundColor Cyan
+  
+  # Create PR if requested
+  if ($create_pr -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+      Write-Host "`n🔄 Creating pull request..." -ForegroundColor Yellow
+      gh pr create --title $commit_message --body $push_description --head $target_branch
+      
+      if ($LASTEXITCODE -eq 0) {
+          Write-Host "✅ Pull request created!" -ForegroundColor Green
+      } else {
+          Write-Warning "⚠️  Pull request creation failed (manual creation may be needed)"
+      }
+  }
+  
+  Write-Host "`n🎉 Git Push Workflow Complete!" -ForegroundColor Green
+
+description: Direct PowerShell execution Git push workflow with semantic commits
+tags: ["git", "powershell", "github", "semantic-commits"]
+shells: ["pwsh", "powershell"]

@@ -1,0 +1,190 @@
+name: "Create Python API Project"
+description: "Initialize a new Python API project with layered architecture using Warp AI"
+version: "1.0.0"
+tags: ["python", "api", "fastapi", "clean-architecture", "template"]
+
+prompt: |
+  I need you to create a new Python API project with the following specifications:
+  
+  Project Name: {{project_name}}
+  Project Description: {{project_description}}
+  Author: {{author_name}}
+  Python Version: {{python_version}}
+  Database: {{database_type}}
+  Include Docker: {{include_docker}}
+  Include Tests: {{include_tests}}
+  Include Monitoring: {{include_monitoring}}
+  Create GitHub Repository: {{create_github_repo}}
+  GitHub Username: {{github_username}}
+  Repository Visibility: {{repo_visibility}}
+  
+  Please follow these requirements:
+  
+  1. **Project Structure**: Create a layered architecture following Clean Architecture principles:
+     - Domain layer: Business entities, value objects, and domain services
+     - Application layer: Use cases, application services, and DTOs
+     - Infrastructure layer: Database, external APIs, and framework-specific code
+     - Tests: Unit, integration, and e2e tests
+  
+  2. **Technology Stack**:
+     - FastAPI for the web framework
+     - SQLAlchemy for database ORM (if SQL database)
+     - Alembic for database migrations
+     - Pydantic for data validation
+     - Pytest for testing framework
+     - Docker for containerization (if requested)
+  
+  3. **File Structure**:
+     ```
+     {{project_name}}/
+     ├── src/{{project_name}}/
+     │   ├── domain/
+     │   │   ├── __init__.py
+     │   │   ├── entities/
+     │   │   ├── value_objects/
+     │   │   └── services/
+     │   ├── application/
+     │   │   ├── __init__.py
+     │   │   ├── use_cases/
+     │   │   ├── services/
+     │   │   └── dtos/
+     │   ├── infrastructure/
+     │   │   ├── __init__.py
+     │   │   ├── database/
+     │   │   ├── api/
+     │   │   └── external/
+     │   ├── __init__.py
+     │   ├── main.py
+     │   └── config.py
+     ├── tests/
+     │   ├── unit/
+     │   ├── integration/
+     │   └── e2e/
+     ├── docs/
+     ├── scripts/
+     ├── requirements.txt
+     ├── requirements-dev.txt
+     ├── pyproject.toml
+     ├── .gitignore
+     ├── README.md
+     ├── WARP.md
+     └── Dockerfile (if Docker enabled)
+     ```
+  
+  4. **Development Setup**:
+     - Initialize git repository
+     - Create virtual environment
+     - Install dependencies
+     - Set up pre-commit hooks
+     - Configure testing framework
+     - Add comprehensive README with setup instructions
+  
+  5. **Best Practices**:
+     - Follow PEP 8 style guide
+     - Include type hints throughout
+     - Add docstrings for all classes and functions
+     - Implement proper error handling
+     - Set up logging configuration
+     - Include environment variable configuration
+     - Add health check endpoints
+  
+  6. **WARP.md Configuration**:
+     Create a project-specific WARP.md file with:
+     - Project-specific coding standards
+     - Architecture guidelines
+     - Development workflow instructions
+     - Testing requirements
+     - Deployment guidelines
+  
+  Please create the complete project structure and implement a basic example with:
+  - A sample domain entity (e.g., User)
+  - A corresponding use case
+  - API endpoints with proper layering
+  - Basic CRUD operations
+  - Database models and migrations
+  - Unit and integration tests
+  - Docker configuration (if enabled)
+  
+  **GitHub Repository Setup** (if {{create_github_repo}} is true):
+  1. Use the MCP GitHub server to create the repository
+  2. Create repository with name: {{project_name}}
+  3. Set visibility to: {{repo_visibility}}
+  4. Set description: {{project_description}}
+  5. Add remote origin and push initial commit
+  6. Update README with repository badges and clone instructions
+  
+  After creation, provide instructions on how to:
+  1. Set up the development environment
+  2. Run the application
+  3. Run tests
+  4. Use Docker (if enabled)
+  5. Access API documentation
+  6. Clone and collaborate (if GitHub repo was created)
+
+parameters:
+  project_name:
+    type: string
+    description: "Name of the project (will be used for directory and package names)"
+    required: true
+    
+  project_description:
+    type: string
+    description: "Brief description of what this API will do"
+    default: "A Python API application with layered architecture"
+    
+  author_name:
+    type: string
+    description: "Your name (will be added to project metadata)"
+    required: true
+    
+  python_version:
+    type: choice
+    description: "Python version to use"
+    choices: ["3.9", "3.10", "3.11", "3.12"]
+    default: "3.11"
+    
+  database_type:
+    type: choice
+    description: "Database type to use"
+    choices: ["postgresql", "mysql", "sqlite", "mongodb"]
+    default: "postgresql"
+    
+  include_docker:
+    type: boolean
+    description: "Include Docker and docker-compose configuration"
+    default: true
+    
+  include_tests:
+    type: boolean
+    description: "Include comprehensive test setup"
+    default: true
+    
+  include_monitoring:
+    type: boolean
+    description: "Include monitoring, logging, and observability tools"
+    default: true
+    
+  create_github_repo:
+    type: boolean
+    description: "Create and push to a GitHub repository"
+    default: false
+    
+  github_username:
+    type: string
+    description: "Your GitHub username (required if creating GitHub repo)"
+    required: false
+    
+  repo_visibility:
+    type: choice
+    description: "GitHub repository visibility"
+    choices: ["public", "private"]
+    default: "private"
+
+context_sources:
+  - global_rules: "C:\\Users\\janestrada\\Documents\\WARP PROJ\\global-rules\\WARP.md"
+  - template_directory: "C:\\Users\\janestrada\\Documents\\WARP PROJ\\templates\\python-api"
+
+post_execution:
+  - command: "cd {{project_name}} && python -m venv venv"
+  - command: "cd {{project_name}} && .\\venv\\Scripts\\activate && pip install -r requirements-dev.txt"
+  - command: "cd {{project_name}} && git init && git add . && git commit -m 'Initial commit: {{project_name}} project setup'"

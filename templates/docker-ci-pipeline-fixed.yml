@@ -1,0 +1,129 @@
+# Fixed Docker CI Pipeline Template
+# Based on your DevOps team's pipeline with critical fixes applied
+
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches:
+      - development
+    tags:
+      - "v*.*.*"
+      - "v*.*.*-alpha"
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}  # Fixed: Use GITHUB_TOKEN instead of GHCR_TOKEN
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Validate Dockerfiles exist
+      - name: Validate Dockerfiles
+        run: |
+          echo "🔍 Validating required Dockerfiles exist..."
+          
+          if [[ "${{ github.ref }}" == "refs/heads/development" ]]; then
+            if [[ ! -f "./Dockerfile.dev" ]] && [[ ! -f "./Dockerfile" ]]; then
+              echo "❌ Missing Dockerfile.dev or fallback Dockerfile for development build"
+              exit 1
+            fi
+            echo "✅ Development Dockerfile found"
+          fi
+          
+          if [[ "${{ github.ref }}" == refs/tags/*-alpha ]]; then
+            if [[ ! -f "./Dockerfile.staging" ]] && [[ ! -f "./Dockerfile" ]]; then
+              echo "❌ Missing Dockerfile.staging or fallback Dockerfile for staging build"
+              exit 1
+            fi
+            echo "✅ Staging Dockerfile found"
+          fi
+          
+          if [[ "${{ github.ref }}" == refs/tags/v*.*.* ]] && [[ ! "${{ github.ref }}" == *-alpha ]]; then
+            if [[ ! -f "./Dockerfile" ]]; then
+              echo "❌ Missing Dockerfile for production build"
+              exit 1
+            fi
+            echo "✅ Production Dockerfile found"
+          fi
+
+      # ---- PRODUCTION BUILD (FIXED) ----
+      - name: Build and push Docker image (production)
+        if: startsWith(github.ref, 'refs/tags/v') && !endsWith(github.ref, '-alpha')  # Fixed: Removed broken base_ref check
+        uses: docker/build-push-action@v6
+        with:
+          file: ./Dockerfile
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+
+      # ---- STAGING BUILD ----
+      - name: Build and push Docker image (staging)
+        if: endsWith(github.ref, '-alpha')
+        uses: docker/build-push-action@v6
+        with:
+          file: ${{ hashFiles('Dockerfile.staging') != '' && './Dockerfile.staging' || './Dockerfile' }}
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+
+      # ---- DEVELOPMENT BUILD ----
+      - name: Build and push Docker image (development)
+        if: github.ref == 'refs/heads/development'
+        uses: docker/build-push-action@v6
+        with:
+          file: ${{ hashFiles('Dockerfile.dev') != '' && './Dockerfile.dev' || './Dockerfile' }}
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:dev-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=dev-${{ github.sha }}
+
+      # Build Summary
+      - name: Generate build summary
+        if: always()
+        run: |
+          echo "## 🐳 Docker Build Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [[ "${{ github.ref }}" == "refs/heads/development" ]]; then
+            echo "**Environment:** Development" >> $GITHUB_STEP_SUMMARY
+            echo "**Image:** \`ghcr.io/${{ github.repository }}:dev-${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          elif [[ "${{ github.ref }}" == refs/tags/*-alpha ]]; then
+            echo "**Environment:** Staging" >> $GITHUB_STEP_SUMMARY
+            echo "**Image:** \`ghcr.io/${{ github.repository }}:${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          elif [[ "${{ github.ref }}" == refs/tags/v*.*.* ]]; then
+            echo "**Environment:** Production" >> $GITHUB_STEP_SUMMARY
+            echo "**Image:** \`ghcr.io/${{ github.repository }}:${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ **Docker image built and pushed successfully!**" >> $GITHUB_STEP_SUMMARY
+          echo "🚀 **Ready for deployment!**" >> $GITHUB_STEP_SUMMARY

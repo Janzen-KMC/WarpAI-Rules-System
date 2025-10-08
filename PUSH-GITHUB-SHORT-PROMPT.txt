@@ -1,0 +1,19 @@
+Push updates to GitHub repository: {{repo_owner}}/{{repo_name}}
+
+Branch: {{target_branch}}
+Commit Type: {{commit_type}}
+Message: {{commit_message}}
+Description: {{push_description}}
+Review Files: {{check_files}}
+Create PR: {{create_pr}}
+Force Push: {{force_push}}
+
+Steps:
+1. Check git status and verify repository
+2. Stage files (ask confirmation if {{check_files}} is true)
+3. Create commit with "{{commit_type}}: {{commit_message}}"
+4. Push to {{target_branch}} (force if {{force_push}} is true)
+5. Create PR using MCP GitHub server if {{create_pr}} is true
+6. Show summary with repo URL and commit details
+
+Handle errors gracefully and confirm destructive operations.

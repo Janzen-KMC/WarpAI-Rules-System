@@ -1,0 +1,64 @@
+I need to push updates to GitHub with these specifications:
+
+Repository: {{repo_owner}}/{{repo_name}}
+Target Branch: {{target_branch}}
+Commit Type: {{commit_type}}
+Commit Message: {{commit_message}}
+Push Description: {{push_description}}
+Review Files: {{check_files}}
+Create Pull Request: {{create_pr}}
+Force Push: {{force_push}}
+
+**Execute these steps:**
+
+1. **Pre-push Analysis**:
+   - Run `git status` to show current state
+   - Verify we're in a git repository  
+   - Check current branch with `git branch`
+   - Show uncommitted changes with `git diff --stat`
+   - Verify remote matches: {{repo_owner}}/{{repo_name}}
+
+2. **File Staging** (if {{check_files}} is true):
+   - Display all changed files: `git status --porcelain`
+   - List specific changes: `git diff --name-only`
+   - Ask for confirmation: "Stage these files? [Y/n]"
+   - Stage selected files: `git add [files]`
+   - Show what's staged: `git diff --cached --stat`
+
+3. **Smart Commit Creation**:
+   {{#if commit_message}}
+   - Create commit with: "{{commit_type}}: {{commit_message}}"
+   {{else}}
+   - Auto-generate commit message based on {{commit_type}} and file changes
+   {{/if}}
+   {{#if push_description}}
+   - Add detailed description: "{{push_description}}"
+   {{/if}}
+   - Execute: `git commit -m "[generated message]"`
+
+4. **Safety & Push**:
+   {{#if force_push}}
+   - ⚠️ WARNING: Force push enabled! Confirm necessity
+   - Use: `git push --force-with-lease origin {{target_branch}}`
+   {{else}}  
+   - Standard push: `git push origin {{target_branch}}`
+   {{/if}}
+   - Handle push conflicts or authentication issues
+
+5. **Pull Request** (if {{create_pr}} is true):
+   - Use MCP GitHub server to create PR:
+     - Repository: {{repo_owner}}/{{repo_name}}
+     - Title: From commit message
+     - Body: {{push_description}}
+     - Base: main, Head: {{target_branch}}
+   - Display PR URL when created
+
+6. **Summary**:
+   - Repository: https://github.com/{{repo_owner}}/{{repo_name}}
+   - Latest commit hash and message
+   - Push status and any warnings
+   {{#if create_pr}}
+   - Pull request: [URL]
+   {{/if}}
+
+Handle all errors gracefully and ask for confirmation on destructive operations.

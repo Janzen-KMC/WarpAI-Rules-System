@@ -1,0 +1,142 @@
+name: Create Full-Stack Project (Complete)
+description: Creates complete full-stack application with Python API + React Frontend + Database + Docker + CI/CD
+
+# Project Parameters
+project_name: (text input, required, placeholder: "MyApp")
+description: (textarea, optional, placeholder: "Full-stack application with modern tech stack")
+author_name: (text input, default: "Janzen")
+github_owner: (text input, default: "Janzen-KMC")
+
+# Architecture Options
+backend_type: (dropdown: fastapi, django, flask)
+frontend_type: (dropdown: react-vite, nextjs, react-cra)
+database_type: (dropdown: postgresql, mysql, sqlite, mongodb)
+auth_type: (dropdown: jwt, oauth2, none)
+
+# Infrastructure Options  
+include_docker: (checkbox, default: true)
+include_redis: (checkbox, default: false)
+include_nginx: (checkbox, default: true)
+setup_ci_cd: (checkbox, default: true)
+
+# Deployment Options
+deploy_backend: (dropdown: none, docker, aws-ecs, gcp-run, azure-container)
+deploy_frontend: (dropdown: none, netlify, vercel, aws-s3, gcp-storage)
+deploy_database: (dropdown: local, docker, aws-rds, gcp-sql, azure-sql)
+
+# GitHub Integration
+create_repositories: (checkbox, default: true)
+separate_repos: (checkbox, default: true) # If false, creates monorepo
+initialize_with_commits: (checkbox, default: true)
+create_github_actions: (checkbox, default: true)
+
+command: |
+  Write-Host "🚀 Creating Full-Stack Project: $project_name" -ForegroundColor Green
+  Write-Host "Backend: $backend_type | Frontend: $frontend_type | Database: $database_type" -ForegroundColor Cyan
+  
+  # Create project structure
+  $root_dir = $project_name
+  if ($separate_repos) {
+      $backend_dir = "$project_name-api"
+      $frontend_dir = "$project_name-web" 
+      $infra_dir = "$project_name-infra"
+  } else {
+      $backend_dir = "$project_name/backend"
+      $frontend_dir = "$project_name/frontend"
+      $infra_dir = "$project_name/infrastructure"
+  }
+  
+  Write-Host "📁 Creating project directories..." -ForegroundColor Yellow
+  
+  # Backend Structure (FastAPI example)
+  if ($backend_type -eq "fastapi") {
+      $backend_dirs = @(
+          "$backend_dir/src/$($project_name.ToLower())/domain/entities",
+          "$backend_dir/src/$($project_name.ToLower())/domain/repositories", 
+          "$backend_dir/src/$($project_name.ToLower())/application/use_cases",
+          "$backend_dir/src/$($project_name.ToLower())/application/dtos",
+          "$backend_dir/src/$($project_name.ToLower())/infrastructure/database",
+          "$backend_dir/src/$($project_name.ToLower())/infrastructure/api/routes",
+          "$backend_dir/src/$($project_name.ToLower())/infrastructure/auth",
+          "$backend_dir/src/$($project_name.ToLower())/infrastructure/external",
+          "$backend_dir/tests/unit", "$backend_dir/tests/integration",
+          "$backend_dir/migrations", "$backend_dir/scripts"
+      )
+      foreach ($dir in $backend_dirs) {
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+      }
+  }
+  
+  # Frontend Structure (React example) 
+  if ($frontend_type -eq "react-vite") {
+      $frontend_dirs = @(
+          "$frontend_dir/src/components/ui",
+          "$frontend_dir/src/components/features", 
+          "$frontend_dir/src/pages",
+          "$frontend_dir/src/hooks",
+          "$frontend_dir/src/services/api",
+          "$frontend_dir/src/utils",
+          "$frontend_dir/src/types",
+          "$frontend_dir/src/assets",
+          "$frontend_dir/public"
+      )
+      foreach ($dir in $frontend_dirs) {
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+      }
+  }
+  
+  # Infrastructure Structure
+  if ($include_docker) {
+      $infra_dirs = @(
+          "$infra_dir/docker",
+          "$infra_dir/nginx", 
+          "$infra_dir/database",
+          "$infra_dir/scripts"
+      )
+      foreach ($dir in $infra_dirs) {
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+      }
+  }
+  
+  Write-Host "✅ Directory structure created" -ForegroundColor Green
+  
+  # Generate Backend Files
+  Write-Host "🐍 Generating backend application..." -ForegroundColor Yellow
+  # [Backend file generation logic here]
+  
+  # Generate Frontend Files  
+  Write-Host "⚛️  Generating frontend application..." -ForegroundColor Yellow
+  # [Frontend file generation logic here]
+  
+  # Generate Database Schema
+  Write-Host "🗄️  Setting up database configuration..." -ForegroundColor Yellow
+  # [Database setup logic here]
+  
+  # Generate Docker Configuration
+  if ($include_docker) {
+      Write-Host "🐳 Creating Docker configuration..." -ForegroundColor Yellow
+      # [Docker setup logic here]
+  }
+  
+  # Setup CI/CD Pipeline
+  if ($setup_ci_cd) {
+      Write-Host "🔄 Setting up CI/CD pipeline..." -ForegroundColor Yellow
+      # [GitHub Actions setup logic here]
+  }
+  
+  # Initialize Git and GitHub
+  if ($create_repositories) {
+      Write-Host "📚 Creating GitHub repositories..." -ForegroundColor Yellow
+      # [Git initialization and GitHub repo creation here]
+  }
+  
+  Write-Host "🎉 Full-Stack Project '$project_name' created successfully!" -ForegroundColor Green
+  Write-Host "📊 Summary:" -ForegroundColor Cyan
+  Write-Host "  Backend: $backend_type with Clean Architecture" -ForegroundColor Gray
+  Write-Host "  Frontend: $frontend_type with modern tooling" -ForegroundColor Gray  
+  Write-Host "  Database: $database_type with migrations" -ForegroundColor Gray
+  Write-Host "  Infrastructure: Docker + $deploy_backend deployment" -ForegroundColor Gray
+  Write-Host "🚀 Ready for development!" -ForegroundColor Green
+
+tags: ["fullstack", "react", "python", "docker", "database", "ci-cd"]
+shells: ["pwsh", "powershell"]

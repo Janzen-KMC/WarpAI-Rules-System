@@ -1,0 +1,431 @@
+name: Create Python API Project (PowerShell)
+command: |
+  param(
+      [Parameter(Mandatory=$true)]
+      [string]$project_name = "MyAPI",
+      
+      [string]$project_description = "A Python API application with layered architecture",
+      
+      [string]$author_name = "Janzen",
+      
+      [string]$python_version = "3.11",
+      
+      [bool]$create_github_repo = $false,
+      
+      [string]$github_owner = "Janzen-KMC",
+      
+      [bool]$initialize_git = $true,
+      
+      [bool]$create_venv = $true,
+      
+      [bool]$install_dependencies = $true
+  )
+  
+  Write-Host "🚀 Creating Python API Project: $project_name" -ForegroundColor Green
+  
+  # Create project directory
+  if (Test-Path $project_name) {
+      Write-Error "❌ Directory '$project_name' already exists"
+      exit 1
+  }
+  
+  Write-Host "📁 Creating project structure..." -ForegroundColor Yellow
+  New-Item -ItemType Directory -Path $project_name | Out-Null
+  Set-Location $project_name
+  
+  # Create Clean Architecture structure
+  $directories = @(
+      "src/$project_name",
+      "src/$project_name/domain/entities",
+      "src/$project_name/domain/value_objects", 
+      "src/$project_name/domain/services",
+      "src/$project_name/application/use_cases",
+      "src/$project_name/application/dtos",
+      "src/$project_name/application/services",
+      "src/$project_name/infrastructure/database/models",
+      "src/$project_name/infrastructure/database/repositories",
+      "src/$project_name/infrastructure/api/routes",
+      "src/$project_name/infrastructure/api/controllers",
+      "src/$project_name/infrastructure/external",
+      "tests/unit/domain",
+      "tests/unit/application", 
+      "tests/unit/infrastructure",
+      "tests/integration",
+      "tests/e2e",
+      "docs",
+      "scripts"
+  )
+  
+  foreach ($dir in $directories) {
+      New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  }
+  
+  Write-Host "✅ Project structure created" -ForegroundColor Green
+  
+  # Create main application files
+  Write-Host "📝 Creating application files..." -ForegroundColor Yellow
+  
+  # Main application entry point
+  @"
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from src.$project_name.infrastructure.api.routes import users
+from src.$project_name.config import settings
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Create FastAPI app
+app = FastAPI(
+    title="$project_name API",
+    description="$project_description",
+    version="1.0.0",
+    openapi_url="/openapi.json" if settings.ENVIRONMENT == "development" else None,
+)
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"] if settings.ENVIRONMENT == "development" else settings.ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
+
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy", "service": "$project_name"}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "main:app",
+        host=settings.HOST,
+        port=settings.PORT,
+        reload=settings.DEBUG,
+    )
+"@ | Set-Content "src/$project_name/main.py"
+  
+  # Configuration file
+  @"
+from pydantic_settings import BaseSettings
+from typing import List
+
+class Settings(BaseSettings):
+    # Database
+    DATABASE_URL: str = "postgresql+asyncpg://user:password@localhost:5432/$project_name"_db"
+    
+    # Server
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+    
+    # Environment
+    ENVIRONMENT: str = "development"
+    DEBUG: bool = True
+    
+    # Security
+    SECRET_KEY: str = "your-secret-key-here"
+    ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
+    
+    # Logging
+    LOG_LEVEL: str = "INFO"
+    
+    class Config:
+        env_file = ".env"
+
+settings = Settings()
+"@ | Set-Content "src/$project_name/config.py"
+  
+  # Create requirements files
+  @"
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+sqlalchemy[asyncio]==2.0.23
+alembic==1.13.1
+asyncpg==0.29.0
+pydantic==2.5.0
+pydantic-settings==2.1.0
+python-multipart==0.0.6
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+"@ | Set-Content "requirements.txt"
+  
+  @"
+-r requirements.txt
+pytest==7.4.3
+pytest-asyncio==0.21.1
+httpx==0.25.2
+pytest-cov==4.1.0
+black==23.11.0
+isort==5.12.0
+flake8==6.1.0
+mypy==1.7.1
+pre-commit==3.5.0
+"@ | Set-Content "requirements-dev.txt"
+  
+  # Create pyproject.toml
+  @"
+[build-system]
+requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
+
+[project]
+name = "$project_name"
+description = "$project_description"
+authors = [{name = "$author_name"}]
+license = {text = "MIT"}
+requires-python = ">=$python_version"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: $python_version",
+]
+dynamic = ["version"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-ra -q --strict-markers"
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests", 
+    "e2e: End-to-end tests",
+]
+"@ | Set-Content "pyproject.toml"
+  
+  # Create .env.example
+  @"
+# Database Configuration
+DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/$project_name"_db"
+
+# Server Configuration
+HOST=0.0.0.0
+PORT=8000
+
+# Environment
+ENVIRONMENT=development
+DEBUG=true
+
+# Security
+SECRET_KEY=your-secret-key-change-this-in-production
+ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
+
+# Logging
+LOG_LEVEL=INFO
+"@ | Set-Content ".env.example"
+  
+  # Create .gitignore
+  @"
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+
+# Environment Variables
+.env
+.env.local
+.env.production
+
+# Database
+*.db
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+.cache
+
+# Logs
+*.log
+logs/
+
+# Docker
+.dockerignore
+
+# MacOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+"@ | Set-Content ".gitignore"
+  
+  # Create README.md
+  @"
+# $project_name
+
+> $project_description
+
+A comprehensive Python API built with FastAPI following Clean Architecture principles.
+
+## 🏗️ Architecture
+
+This project follows **Clean Architecture** principles with clear separation of concerns:
+
+``````
+src/$project_name/
+├── domain/              # Business logic and entities
+├── application/         # Application business rules  
+├── infrastructure/      # External concerns
+└── main.py             # Application entry point
+``````
+
+## ✨ Features
+
+- **Clean Architecture** with layered structure
+- **FastAPI** with automatic OpenAPI documentation
+- **PostgreSQL** database with async SQLAlchemy
+- **Comprehensive Testing** (Unit, Integration, E2E)
+- **Docker** containerization
+- **Type Safety** with Pydantic models
+
+## 🚀 Quick Start
+
+### Local Development
+
+1. **Clone and setup**:
+``````bash
+cd $project_name
+python -m venv venv
+.\\venv\\Scripts\\activate  # Windows
+``````
+
+2. **Install dependencies**:
+``````bash
+pip install -r requirements-dev.txt
+``````
+
+3. **Environment configuration**:
+``````bash
+copy .env.example .env  # Windows
+``````
+
+4. **Run the application**:
+``````bash
+uvicorn src.$project_name.main:app --reload
+``````
+
+## 📚 API Documentation
+
+- **Swagger UI**: http://localhost:8000/docs
+- **ReDoc**: http://localhost:8000/redoc
+
+## 🧪 Testing
+
+``````bash
+# Run all tests
+pytest
+
+# Run with coverage
+pytest --cov=src/$project_name --cov-report=html
+``````
+
+## 👨‍💻 Author
+
+**$author_name**
+
+---
+
+**Happy coding!** 🚀
+"@ | Set-Content "README.md"
+  
+  Write-Host "✅ Application files created" -ForegroundColor Green
+  
+  # Initialize Git if requested
+  if ($initialize_git) {
+      Write-Host "🔧 Initializing Git repository..." -ForegroundColor Yellow
+      git init | Out-Null
+      git add . | Out-Null
+      git commit -m "Initial commit: $project_name project setup with Clean Architecture" | Out-Null
+      Write-Host "✅ Git repository initialized" -ForegroundColor Green
+  }
+  
+  # Create virtual environment if requested
+  if ($create_venv) {
+      Write-Host "🐍 Creating virtual environment..." -ForegroundColor Yellow
+      python -m venv venv
+      Write-Host "✅ Virtual environment created" -ForegroundColor Green
+      
+      if ($install_dependencies) {
+          Write-Host "📦 Installing dependencies..." -ForegroundColor Yellow
+          & "venv\Scripts\python.exe" -m pip install --upgrade pip
+          & "venv\Scripts\python.exe" -m pip install -r requirements-dev.txt
+          Write-Host "✅ Dependencies installed" -ForegroundColor Green
+      }
+  }
+  
+  # Create GitHub repository if requested
+  if ($create_github_repo -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+      Write-Host "🚀 Creating GitHub repository..." -ForegroundColor Yellow
+      gh repo create "$github_owner/$project_name" --public --description "$project_description"
+      
+      if ($LASTEXITCODE -eq 0) {
+          git remote add origin "https://github.com/$github_owner/$project_name.git"
+          git push -u origin main
+          Write-Host "✅ GitHub repository created and pushed!" -ForegroundColor Green
+      } else {
+          Write-Warning "⚠️  GitHub repository creation failed"
+      }
+  }
+  
+  Write-Host "`n🎉 Project '$project_name' created successfully!" -ForegroundColor Green
+  Write-Host "📁 Location: $(Get-Location)" -ForegroundColor Cyan
+  
+  if ($create_venv) {
+      Write-Host "`n🚀 Next steps:" -ForegroundColor Yellow
+      Write-Host "1. Activate virtual environment: .\\venv\\Scripts\\activate" -ForegroundColor Cyan
+      Write-Host "2. Configure .env file" -ForegroundColor Cyan
+      Write-Host "3. Run the application: uvicorn src.$project_name.main:app --reload" -ForegroundColor Cyan
+  }
+
+description: Creates a complete Python API project with Clean Architecture using PowerShell
+tags: ["python", "fastapi", "clean-architecture", "powershell", "project-creation"]
+shells: ["pwsh", "powershell"]

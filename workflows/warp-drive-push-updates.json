@@ -1,0 +1,85 @@
+{
+  "name": "Push Updates to GitHub",
+  "description": "Push local changes to GitHub repository with smart commits",
+  "version": "1.0.0",
+  "category": "Git & GitHub",
+  "tags": ["git", "github", "push", "commit"],
+  
+  "parameters": {
+    "repo_owner": {
+      "type": "text",
+      "label": "Repository Owner",
+      "description": "GitHub username or organization name (e.g., Janzen-KMC)",
+      "required": true,
+      "placeholder": "Janzen-KMC"
+    },
+    "repo_name": {
+      "type": "text", 
+      "label": "Repository Name",
+      "description": "Repository name without .git extension (e.g., TESTJANZEN)",
+      "required": true,
+      "placeholder": "TESTJANZEN"
+    },
+    "target_branch": {
+      "type": "text",
+      "label": "Target Branch", 
+      "description": "Branch to push to",
+      "default": "main",
+      "required": false
+    },
+    "commit_type": {
+      "type": "dropdown",
+      "label": "Commit Type",
+      "description": "Type of changes being committed",
+      "options": [
+        {"value": "feat", "label": "feat - New feature"},
+        {"value": "fix", "label": "fix - Bug fix"}, 
+        {"value": "docs", "label": "docs - Documentation"},
+        {"value": "style", "label": "style - Code formatting"},
+        {"value": "refactor", "label": "refactor - Code restructuring"},
+        {"value": "test", "label": "test - Test changes"},
+        {"value": "chore", "label": "chore - Maintenance"},
+        {"value": "perf", "label": "perf - Performance"},
+        {"value": "ci", "label": "ci - CI/CD changes"}
+      ],
+      "default": "feat"
+    },
+    "commit_message": {
+      "type": "text",
+      "label": "Commit Message",
+      "description": "Custom commit message (optional)",
+      "required": false,
+      "placeholder": "Added new user management features"
+    },
+    "push_description": {
+      "type": "textarea", 
+      "label": "Push Description",
+      "description": "Detailed description for PR body (optional)",
+      "required": false,
+      "placeholder": "Describe what was changed, added, or fixed..."
+    },
+    "check_files": {
+      "type": "checkbox",
+      "label": "Review Files Before Staging",
+      "description": "Review and confirm files before staging",
+      "default": true
+    },
+    "create_pr": {
+      "type": "checkbox",
+      "label": "Create Pull Request", 
+      "description": "Create a pull request after pushing",
+      "default": false
+    },
+    "force_push": {
+      "type": "checkbox",
+      "label": "Force Push",
+      "description": "Force push (use with extreme caution!)",
+      "default": false
+    }
+  },
+
+  "execution": {
+    "type": "agent_prompt",
+    "prompt": "I need you to push updates from my local project to GitHub with these specifications:\n\nRepository: {{repo_owner}}/{{repo_name}}\nTarget Branch: {{target_branch}}\nCommit Type: {{commit_type}}\nCommit Message: {{commit_message}}\nPush Description: {{push_description}}\nReview Files: {{check_files}}\nCreate Pull Request: {{create_pr}}\nForce Push: {{force_push}}\n\n**Execute these steps:**\n\n1. **Pre-push Analysis**:\n   - Check git status and show uncommitted changes\n   - Verify we're in a git repository\n   - Check current branch and remote configuration\n   - Verify remote repository matches: {{repo_owner}}/{{repo_name}}\n\n2. **File Staging** (if {{check_files}} is true):\n   - Show all changed files with git status\n   - Ask for confirmation on files to include/exclude\n   - Stage appropriate files with git add\n   - Show staged changes summary\n\n3. **Smart Commit Creation**:\n   - Create meaningful commit message:\n     {{#if commit_message}}\n     Format: \"{{commit_type}}: {{commit_message}}\"\n     {{else}}\n     Auto-generate based on {{commit_type}} and file changes\n     {{/if}}\n   {{#if push_description}}\n   - Add detailed description: \"{{push_description}}\"\n   {{/if}}\n   - Create commit with git commit\n\n4. **Safety Checks**:\n   {{#if force_push}}\n   - ⚠️ WARNING: Force push enabled! Confirm this is necessary.\n   {{/if}}\n   - Check if pushing to protected branch (main/master)\n   - Verify no large files or sensitive data\n\n5. **Repository Push**:\n   - Push to {{target_branch}} branch\n   {{#if force_push}}\n   - Use force push with lease: git push --force-with-lease\n   {{else}}\n   - Standard push: git push origin {{target_branch}}\n   {{/if}}\n   - Show push results and handle errors\n\n6. **Pull Request Creation** (if {{create_pr}} is true):\n   - Use MCP GitHub server to create pull request\n   - Set title from commit message\n   - Add description from push_description\n   - Show pull request URL\n\n7. **Summary**:\n   - Repository: https://github.com/{{repo_owner}}/{{repo_name}}\n   - Latest commit hash and message\n   - Branch status\n   {{#if create_pr}}\n   - Pull request link\n   {{/if}}\n\nExecute carefully and ask for confirmation on destructive operations."
+  }
+}

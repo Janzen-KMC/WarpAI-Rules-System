@@ -1,0 +1,82 @@
+name: Create Python API (Compact)
+command: |
+  param(
+      [Parameter(Mandatory=$true)]
+      [string]$project_name = "MyAPI",
+      [string]$author_name = "Janzen",
+      [bool]$create_github_repo = $false,
+      [string]$github_owner = "Janzen-KMC"
+  )
+  
+  Write-Host "🚀 Creating Python API Project: $project_name" -ForegroundColor Green
+  
+  if (Test-Path $project_name) {
+      Write-Error "❌ Directory '$project_name' already exists"
+      exit 1
+  }
+  
+  # Create project structure
+  $dirs = @(
+      "$project_name/src/$project_name/domain/entities",
+      "$project_name/src/$project_name/application/use_cases", 
+      "$project_name/src/$project_name/infrastructure/api/routes",
+      "$project_name/tests/unit", "$project_name/tests/integration"
+  )
+  
+  foreach ($dir in $dirs) {
+      New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  }
+  
+  Set-Location $project_name
+  
+  # Create main.py
+  @"
+from fastapi import FastAPI
+app = FastAPI(title="$project_name API", version="1.0.0")
+@app.get("/health")
+async def health(): return {"status": "healthy"}
+"@ | Set-Content "src/$project_name/main.py"
+  
+  # Create requirements
+  @"
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+"@ | Set-Content "requirements.txt"
+  
+  # Create README
+  @"
+# $project_name
+Python API with FastAPI and Clean Architecture
+## Quick Start
+``````bash
+cd $project_name
+python -m venv venv
+.\\venv\\Scripts\\activate
+pip install -r requirements.txt
+uvicorn src.$project_name.main:app --reload
+``````
+"@ | Set-Content "README.md"
+  
+  # Initialize Git
+  git init | Out-Null
+  git add . | Out-Null
+  git commit -m "Initial commit: $project_name Clean Architecture setup" | Out-Null
+  
+  # Create virtual environment
+  python -m venv venv
+  & "venv\Scripts\python.exe" -m pip install -r requirements.txt
+  
+  # Create GitHub repo if requested
+  if ($create_github_repo -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+      gh repo create "$github_owner/$project_name" --public --description "Python API with Clean Architecture"
+      git remote add origin "https://github.com/$github_owner/$project_name.git"
+      git push -u origin main
+  }
+  
+  Write-Host "🎉 Project '$project_name' created successfully!" -ForegroundColor Green
+  Write-Host "📁 Location: $(Get-Location)" -ForegroundColor Cyan
+  Write-Host "🚀 Next: .\\venv\\Scripts\\activate && uvicorn src.$project_name.main:app --reload" -ForegroundColor Yellow
+
+description: Creates a Python API project with Clean Architecture (compact version)
+tags: ["python", "fastapi", "clean-architecture"]
+shells: ["pwsh", "powershell"]

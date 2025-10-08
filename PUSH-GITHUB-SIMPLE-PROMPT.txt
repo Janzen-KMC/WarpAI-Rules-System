@@ -1,0 +1,46 @@
+I need to push updates to GitHub with these specifications:
+
+Repository: {{repo_owner}}/{{repo_name}}
+Target Branch: {{target_branch}}
+Commit Type: {{commit_type}}
+Commit Message: {{commit_message}}
+Push Description: {{push_description}}
+Review Files: {{check_files}}
+Create Pull Request: {{create_pr}}
+Force Push: {{force_push}}
+
+**Execute these steps:**
+
+1. **Pre-push Analysis**:
+   - Run `git status` to show current state
+   - Verify we're in a git repository
+   - Check current branch with `git branch`
+   - Verify remote matches: {{repo_owner}}/{{repo_name}}
+
+2. **File Staging**:
+   - Display all changed files with `git status --porcelain`
+   - Ask for confirmation if {{check_files}} is true
+   - Stage appropriate files with `git add`
+   - Show what's staged with `git diff --cached --stat`
+
+3. **Smart Commit Creation**:
+   - Create meaningful commit message using {{commit_type}} and {{commit_message}}
+   - Add detailed description from {{push_description}} if provided
+   - Execute `git commit -m "[generated message]"`
+
+4. **Push to GitHub**:
+   - Push to {{target_branch}} branch
+   - Use force push with lease if {{force_push}} is true (with warnings)
+   - Handle any push conflicts or authentication issues
+
+5. **Pull Request Creation**:
+   - Create PR using MCP GitHub server if {{create_pr}} is true
+   - Set title from commit message and body from {{push_description}}
+   - Display PR URL when created
+
+6. **Summary**:
+   - Show repository URL: https://github.com/{{repo_owner}}/{{repo_name}}
+   - Display latest commit hash and message
+   - Show push status and any warnings
+
+Handle all errors gracefully and ask for confirmation on destructive operations.

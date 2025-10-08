@@ -1,0 +1,194 @@
+name: "Push Updates to GitHub"
+description: "Push local changes to GitHub repository with smart commits and optional PR creation"
+version: "1.0.0"
+tags: ["git", "github", "push", "commit", "pr"]
+
+# Warp Drive workflow configuration
+workflow_type: "form"
+category: "Git & GitHub"
+
+# Parameters that will appear as form fields in Warp Drive
+parameters:
+  repo_owner:
+    type: text
+    label: "Repository Owner"
+    description: "GitHub username or organization name"
+    required: true
+    placeholder: "Janzen-KMC"
+    
+  repo_name:
+    type: text
+    label: "Repository Name" 
+    description: "Repository name (without .git extension)"
+    required: true
+    placeholder: "TESTJANZEN"
+    
+  target_branch:
+    type: text
+    label: "Target Branch"
+    description: "Branch to push to"
+    default: "main"
+    required: false
+    
+  commit_type:
+    type: dropdown
+    label: "Commit Type"
+    description: "Type of changes being committed"
+    options:
+      - value: "feat"
+        label: "feat - New feature"
+      - value: "fix" 
+        label: "fix - Bug fix"
+      - value: "docs"
+        label: "docs - Documentation"
+      - value: "style"
+        label: "style - Code formatting"
+      - value: "refactor"
+        label: "refactor - Code restructuring"
+      - value: "test"
+        label: "test - Test changes"
+      - value: "chore"
+        label: "chore - Maintenance"
+      - value: "perf"
+        label: "perf - Performance"
+      - value: "ci"
+        label: "ci - CI/CD changes"
+      - value: "custom"
+        label: "custom - Custom message"
+    default: "feat"
+    
+  commit_message:
+    type: text
+    label: "Commit Message"
+    description: "Custom commit message (required if commit_type is 'custom')"
+    required: false
+    placeholder: "Added new user management features"
+    
+  push_description:
+    type: textarea
+    label: "Push Description"
+    description: "Detailed description of changes (optional, used for PR body)"
+    required: false
+    placeholder: "Detailed description of what was changed, added, or fixed in this update..."
+    
+  check_files:
+    type: checkbox
+    label: "Review Files Before Staging"
+    description: "Review and confirm files before staging"
+    default: true
+    
+  create_pr:
+    type: checkbox
+    label: "Create Pull Request"
+    description: "Create a pull request after pushing"
+    default: false
+    
+  force_push:
+    type: checkbox
+    label: "Force Push"
+    description: "Force push (use with extreme caution!)"
+    default: false
+
+# The main workflow execution
+execution:
+  type: "agent_prompt"
+  prompt: |
+    I need you to push updates from my local project to GitHub with these specifications:
+
+    Repository: {{repo_owner}}/{{repo_name}}
+    Target Branch: {{target_branch}}
+    Commit Type: {{commit_type}}
+    Commit Message: {{commit_message}}
+    Push Description: {{push_description}}
+    Review Files: {{check_files}}
+    Create Pull Request: {{create_pr}}
+    Force Push: {{force_push}}
+
+    **Execute these steps carefully:**
+
+    1. **Pre-push Analysis**:
+       - Check current git status: `git status`
+       - Verify we're in a git repository
+       - Check current branch: `git branch`
+       - Show file changes summary: `git diff --stat`
+       - Verify remote repository exists and matches: {{repo_owner}}/{{repo_name}}
+
+    2. **File Staging** (if {{check_files}} is true):
+       - Show all changed files: `git status --porcelain`
+       - List modifications: `git diff --name-only`
+       - Ask for confirmation on files to include/exclude
+       - Stage appropriate files: `git add [files]`
+       - Show staged changes: `git diff --cached --stat`
+
+    3. **Smart Commit Creation**:
+       {{#if commit_message}}
+       - Use custom commit message: "{{commit_type}}: {{commit_message}}"
+       {{else}}
+       - Generate smart commit message based on {{commit_type}}:
+         - feat: "feat: Add new functionality"
+         - fix: "fix: Resolve bug in [component]"
+         - docs: "docs: Update documentation"
+         - style: "style: Improve code formatting"
+         - refactor: "refactor: Restructure code for better maintainability"
+         - test: "test: Add/update test cases"
+         - chore: "chore: Update dependencies and maintenance tasks"
+         - perf: "perf: Improve performance"
+         - ci: "ci: Update CI/CD configuration"
+       {{/if}}
+       {{#if push_description}}
+       - Add detailed description: "{{push_description}}"
+       {{/if}}
+       - Create commit: `git commit -m "[message]"`
+
+    4. **Safety Checks**:
+       {{#if force_push}}
+       - ⚠️ **WARNING**: Force push is enabled! This can overwrite remote history.
+       - Confirm force push is necessary
+       {{/if}}
+       - Check if pushing to protected branch (main/master)
+       - Verify branch permissions
+       - Check for large files or sensitive data
+
+    5. **Repository Push**:
+       - Verify remote: `git remote -v`
+       - Push to {{target_branch}}: 
+       {{#if force_push}}
+         `git push --force-with-lease origin {{target_branch}}`
+       {{else}}
+         `git push origin {{target_branch}}`
+       {{/if}}
+       - Handle any push errors or conflicts
+       - Show push results
+
+    6. **Pull Request Creation** (if {{create_pr}} is true):
+       - Use MCP GitHub server to create pull request:
+         - Repository: {{repo_owner}}/{{repo_name}}
+         - Title: Based on commit message
+         - Body: {{push_description}}
+         - Base branch: main (or default branch)
+         - Head branch: {{target_branch}}
+       - Show pull request URL
+
+    7. **Post-push Summary**:
+       - Repository URL: https://github.com/{{repo_owner}}/{{repo_name}}
+       - Latest commit: Show commit hash and message
+       - Branch status: `git status`
+       {{#if create_pr}}
+       - Pull request: [PR URL]
+       {{/if}}
+       - Next steps and recommendations
+
+    **Error Handling**:
+    - Handle authentication issues gracefully
+    - Provide solutions for common git errors
+    - Guide through merge conflict resolution
+    - Suggest fixes for repository access problems
+
+    Execute these steps and provide clear feedback on each action taken. Stop and ask for confirmation on any potentially destructive operations.
+
+# Post-execution cleanup
+post_execution:
+  - command: "git status"
+    description: "Show final repository status"
+  - command: "git log --oneline -3"
+    description: "Show recent commits"

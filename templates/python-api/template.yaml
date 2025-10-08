@@ -1,0 +1,88 @@
+name: "Python API with Layered Architecture"
+description: "A Python API project following Clean Architecture principles with Domain, Application, and Infrastructure layers"
+version: "1.0.0"
+
+parameters:
+  project_name:
+    description: "Name of the project"
+    type: string
+    required: true
+    
+  project_description:
+    description: "Brief description of the project"
+    type: string
+    default: "A Python API application"
+    
+  author_name:
+    description: "Author name"
+    type: string
+    required: true
+    
+  python_version:
+    description: "Python version"
+    type: string
+    default: "3.11"
+    choices: ["3.9", "3.10", "3.11", "3.12"]
+    
+  database_type:
+    description: "Database type"
+    type: string
+    default: "postgresql"
+    choices: ["postgresql", "mysql", "sqlite", "mongodb"]
+    
+  include_docker:
+    description: "Include Docker configuration"
+    type: boolean
+    default: true
+    
+  include_tests:
+    description: "Include test framework setup"
+    type: boolean
+    default: true
+    
+  include_monitoring:
+    description: "Include monitoring and logging"
+    type: boolean
+    default: true
+
+structure:
+  - "src/{{project_name}}/domain/"
+  - "src/{{project_name}}/application/"  
+  - "src/{{project_name}}/infrastructure/"
+  - "tests/unit/"
+  - "tests/integration/"
+  - "tests/e2e/"
+  - "docs/"
+  - "scripts/"
+  - "config/"
+
+files:
+  - path: "README.md"
+    template: "readme.md.j2"
+  - path: "pyproject.toml"
+    template: "pyproject.toml.j2"
+  - path: "requirements.txt"
+    template: "requirements.txt.j2"
+  - path: "requirements-dev.txt"
+    template: "requirements-dev.txt.j2"
+  - path: ".gitignore"
+    template: "gitignore.j2"
+  - path: "Dockerfile"
+    template: "dockerfile.j2"
+    condition: "include_docker"
+  - path: "docker-compose.yml"
+    template: "docker-compose.yml.j2"
+    condition: "include_docker"
+  - path: "src/{{project_name}}/main.py"
+    template: "main.py.j2"
+  - path: "src/{{project_name}}/config.py"
+    template: "config.py.j2"
+  - path: "WARP.md"
+    template: "warp.md.j2"
+
+post_generation_hooks:
+  - "python -m venv venv"
+  - "venv/Scripts/activate && pip install -r requirements-dev.txt"
+  - "git init"
+  - "git add ."
+  - 'git commit -m "Initial commit: {{project_name}} project setup"'

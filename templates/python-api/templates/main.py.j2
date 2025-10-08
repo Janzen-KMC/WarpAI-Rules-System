@@ -1,0 +1,111 @@
+"""
+{{ project_description }}
+
+This is the main entry point for the {{ project_name }} application.
+Following Clean Architecture principles with layered separation.
+
+Author: {{ author_name }}
+"""
+
+import logging
+import sys
+from pathlib import Path
+
+# Add src to Python path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root / "src"))
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+
+from {{ project_name }}.infrastructure.database import DatabaseManager
+from {{ project_name }}.infrastructure.api import create_api_router
+from {{ project_name }}.application.services import ServiceContainer
+from {{ project_name }}.config import Settings
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler("app.log")
+    ]
+)
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan management"""
+    # Startup
+    logger.info("Starting {{ project_name }} application")
+    settings = Settings()
+    
+    # Initialize database
+    db_manager = DatabaseManager(settings.database_url)
+    await db_manager.initialize()
+    
+    # Initialize services
+    service_container = ServiceContainer(db_manager)
+    
+    # Store in app state
+    app.state.db_manager = db_manager
+    app.state.services = service_container
+    
+    yield
+    
+    # Shutdown
+    logger.info("Shutting down {{ project_name }} application")
+    await db_manager.close()
+
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application"""
+    
+    app = FastAPI(
+        title="{{ project_name }}",
+        description="{{ project_description }}",
+        version="1.0.0",
+        docs_url="/docs",
+        redoc_url="/redoc",
+        lifespan=lifespan
+    )
+    
+    # Configure CORS
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],  # Configure appropriately for production
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    
+    # Include API routes
+    app.include_router(create_api_router(), prefix="/api/v1")
+    
+    @app.get("/health")
+    async def health_check():
+        """Health check endpoint"""
+        return {"status": "healthy", "service": "{{ project_name }}"}
+    
+    return app
+
+
+# Create the app instance
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+    
+    settings = Settings()
+    uvicorn.run(
+        "main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug,
+        log_level="info" if not settings.debug else "debug"
+    )

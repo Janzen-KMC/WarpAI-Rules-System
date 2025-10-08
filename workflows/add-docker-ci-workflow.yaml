@@ -1,0 +1,294 @@
+name: Add Docker CI Pipeline
+description: Adds fixed Docker CI pipeline to existing projects with Dockerfile generation
+
+# Project Parameters
+project_path: (text input, required, placeholder: "C:\Users\janestrada\Documents\Projects\TESTJANZEN")
+github_owner: (text input, default: "Janzen-KMC")
+github_repo: (text input, required, placeholder: "TESTJANZEN")
+
+# Pipeline Options
+include_dockerfile: (checkbox, default: true)
+dockerfile_type: (dropdown: python-fastapi, python-django, node-react, node-nextjs, generic)
+multi_environment: (checkbox, default: true) # Creates dev/staging/production Dockerfiles
+enable_staging: (checkbox, default: true)
+enable_development: (checkbox, default: true)
+
+command: |
+  Write-Host "🚀 Adding Docker CI Pipeline to Project" -ForegroundColor Green
+  Write-Host "Project: $project_path" -ForegroundColor Cyan
+  Write-Host "Repository: $github_owner/$github_repo" -ForegroundColor Cyan
+  
+  # Navigate to project directory
+  if (-not (Test-Path $project_path)) {
+      Write-Error "❌ Project directory not found: $project_path"
+      exit 1
+  }
+  
+  Set-Location $project_path
+  Write-Host "📁 Working in: $(Get-Location)" -ForegroundColor Yellow
+  
+  # Create GitHub Actions directory
+  $workflow_dir = ".github/workflows"
+  if (-not (Test-Path $workflow_dir)) {
+      New-Item -ItemType Directory -Path $workflow_dir -Force | Out-Null
+      Write-Host "📁 Created .github/workflows directory" -ForegroundColor Green
+  }
+  
+  # Copy fixed Docker CI pipeline
+  Write-Host "📋 Adding Docker CI pipeline..." -ForegroundColor Yellow
+  $ci_template = "C:\Users\janestrada\Documents\WARP PROJ\templates\docker-ci-pipeline-fixed.yml"
+  
+  if (Test-Path $ci_template) {
+      Copy-Item $ci_template "$workflow_dir/docker-build.yml"
+      Write-Host "✅ Docker CI pipeline added: .github/workflows/docker-build.yml" -ForegroundColor Green
+  } else {
+      Write-Warning "⚠️ CI template not found. Creating basic pipeline..."
+      # Create minimal pipeline inline
+      @"
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches: [development]
+    tags: ["v*.*.*", "v*.*.*-alpha"]
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+"@ | Set-Content "$workflow_dir/docker-build.yml"
+  }
+  
+  # Create Dockerfiles if requested
+  if ($include_dockerfile) {
+      Write-Host "🐳 Creating Dockerfiles..." -ForegroundColor Yellow
+      
+      # Production Dockerfile
+      if ($dockerfile_type -eq "python-fastapi") {
+          @"
+# Multi-stage Python FastAPI Dockerfile
+FROM python:3.11-slim as base
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first (for layer caching)
+COPY requirements*.txt ./
+RUN pip install -r requirements.txt
+
+# Copy application code
+COPY . .
+
+# Create non-root user
+RUN adduser --disabled-password --gecos '' appuser && \
+    chown -R appuser:appuser /app
+USER appuser
+
+# Production stage
+FROM base as production
+EXPOSE 8000
+CMD ["uvicorn", "src.*.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+
+# Development stage
+FROM base as development
+RUN pip install -r requirements-dev.txt
+EXPOSE 8000
+CMD ["uvicorn", "src.*.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+"@ | Set-Content "Dockerfile"
+          Write-Host "✅ Created Python FastAPI Dockerfile" -ForegroundColor Green
+      }
+      
+      # Development Dockerfile (if multi-environment)
+      if ($multi_environment -and $enable_development) {
+          @"
+# Development-specific Dockerfile
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Install dev dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    git \
+    vim \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements*.txt ./
+RUN pip install -r requirements-dev.txt
+
+COPY . .
+
+EXPOSE 8000
+CMD ["uvicorn", "src.*.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+"@ | Set-Content "Dockerfile.dev"
+          Write-Host "✅ Created development Dockerfile" -ForegroundColor Green
+      }
+      
+      # Staging Dockerfile (if enabled)
+      if ($multi_environment -and $enable_staging) {
+          @"
+# Staging-specific Dockerfile
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements*.txt ./
+RUN pip install -r requirements.txt
+
+COPY . .
+
+# Create non-root user
+RUN adduser --disabled-password --gecos '' appuser && \
+    chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+CMD ["uvicorn", "src.*.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+"@ | Set-Content "Dockerfile.staging"
+          Write-Host "✅ Created staging Dockerfile" -ForegroundColor Green
+      }
+  }
+  
+  # Create .dockerignore
+  Write-Host "📄 Creating .dockerignore..." -ForegroundColor Yellow
+  @"
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+.tox
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.git
+.mypy_cache
+.pytest_cache
+.hypothesis
+
+# Virtual environments
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+.env
+.env.local
+*.db
+*.sqlite3
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Tests
+tests/
+htmlcov/
+"@ | Set-Content ".dockerignore"
+  Write-Host "✅ Created .dockerignore" -ForegroundColor Green
+  
+  # Update .gitignore to include Docker files
+  if (Test-Path ".gitignore") {
+      $gitignore_content = Get-Content ".gitignore" -Raw
+      if ($gitignore_content -notmatch "# Docker") {
+          @"
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+"@ | Add-Content ".gitignore"
+          Write-Host "✅ Updated .gitignore with Docker entries" -ForegroundColor Green
+      }
+  }
+  
+  # Commit changes if this is a git repository
+  if (Test-Path ".git") {
+      Write-Host "📦 Committing Docker CI changes..." -ForegroundColor Yellow
+      git add .
+      git commit -m "ci: Add Docker CI pipeline with multi-environment support
+
+- Added GitHub Actions workflow for automated Docker builds
+- Created Dockerfiles for development, staging, and production
+- Added .dockerignore for optimized builds
+- Supports semantic versioning with tags (v*.*.* for prod, v*.*.*-alpha for staging)
+- Integrated with GitHub Container Registry (ghcr.io)"
+      
+      if ($LASTEXITCODE -eq 0) {
+          Write-Host "✅ Changes committed successfully" -ForegroundColor Green
+      } else {
+          Write-Warning "⚠️ Commit failed - you may need to commit manually"
+      }
+  } else {
+      Write-Warning "⚠️ Not a git repository - files created but not committed"
+  }
+  
+  Write-Host "`n🎉 Docker CI Pipeline Setup Complete!" -ForegroundColor Green
+  Write-Host "📊 Summary:" -ForegroundColor Cyan
+  Write-Host "  - Docker CI: .github/workflows/docker-build.yml" -ForegroundColor Gray
+  if ($include_dockerfile) {
+      Write-Host "  - Dockerfiles: Created for selected environments" -ForegroundColor Gray
+  }
+  Write-Host "  - Registry: ghcr.io/$github_owner/$github_repo" -ForegroundColor Gray
+  Write-Host "`n🚀 Next steps:" -ForegroundColor Yellow
+  Write-Host "1. Push to development branch to test CI" -ForegroundColor Cyan
+  Write-Host "2. Create v1.0.0-alpha tag for staging build" -ForegroundColor Cyan
+  Write-Host "3. Create v1.0.0 tag for production build" -ForegroundColor Cyan
+  
+tags: ["docker", "ci", "github-actions", "devops"]
+shells: ["pwsh", "powershell"]
